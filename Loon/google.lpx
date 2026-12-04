@@ -1,0 +1,10 @@
+[URL Rewrite]
+^https?://www\.google\.com\.hk/?$ https://www.google.com/webhp?gws_rd=cr 302
+^https?://www\.google\.com\.hk/search\?(.+)$ https://www.google.com/search?$1&gws_rd=cr 302
+^https?://www\.google\.com\.hk/(.+)$ https://www.google.com/$1 302
+
+[Mitm]
+hostname = www.google.com.hk, google.com.hk, *.google.com.hk
+
+[Rule]
+AND,((PROTOCOL,UDP),(DST-PORT,443)),REJECT
