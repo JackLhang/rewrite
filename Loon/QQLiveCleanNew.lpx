@@ -17,9 +17,9 @@ AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,qq.com)),REJECT
 AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,gtimg.com)),REJECT
 
 [Script]
-request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.surge.js", "cut_tabs=0&drop_more=1") with tag="腾讯视频·请求净化", timeout=10, requires_body=true, binary_body_mode=true
-response if ${url} ~= /^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.surge.js", "cut_tabs=0&drop_more=1") with tag="腾讯视频·响应净化", timeout=10, requires_body=true, binary_body_mode=true
-response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.surge.js", "cut_tabs=0&drop_more=1") with tag="腾讯视频·Tab配置", timeout=10, requires_body=true
+request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.surge.v1.21.js", "cut_tabs=0&drop_more=1") with tag="腾讯视频·请求净化", timeout=10, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.surge.v1.21.js", "cut_tabs=0&drop_more=1") with tag="腾讯视频·响应净化", timeout=10, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$/i then script("https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.surge.v1.21.js", "cut_tabs=0&drop_more=1") with tag="腾讯视频·Tab配置", timeout=10, requires_body=true
 
 [Mitm]
 hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com
