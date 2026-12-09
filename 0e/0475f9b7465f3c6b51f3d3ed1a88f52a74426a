@@ -1,0 +1,17 @@
+Loon/ITHome_Remove_Ads.lpx
+  h_ae199c2e021e7b 2-3,5-8,14-16,22-23,25
+script/itHome.js
+  h_ae199c2e021e7b 1-46,49-68,70-76,78-81,83-113,115-127,129-141
+  h_ae199c2e021e7b 47,69,77,82,114,128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0e0475f9b7465f3c6b51f3d3ed1a88f52a74426a",
+  "prompts": {},
+  "humans": {
+    "h_ae199c2e021e7b": {
+      "author": "LQAD\\hlliu1 <hlliu1@leqee.com>"
+    }
+  }
+}
