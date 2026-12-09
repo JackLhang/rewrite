@@ -1,22 +1,25 @@
 #!name = IT之家去广告
-#!desc = 过滤IT之家信息流广告和文末广告，自定义移除置顶和轮播图。自定义移除项需在插件配置，此插件仅支持8.30及以上版本客户端。
-#!openUrl = 
-#!author = keywos
+#!desc = 合并版：过滤信息流里的轮播横幅、置顶、无门槛红包条幅，并可自选清理事件日历、登录引导与其它推广卡片。脚本自托管，不依赖第三方站点；覆盖「最新」「关注」及全部频道流、事件流。
+#!author = keywos（原版）/ 合并维护
 #!icon = https://gitlab.com/lodepuly/iconlibrary/-/raw/main/App_icon/120px/IThome.png
-#!date = 2026-11-12 10:37:40
-
+#!date = 2026-12-09
+#!loon_version = 3.5.1(983)
+#!tag = 去广告,IT之家
+#!system = iOS,iPadOS
 
 [Argument]
 removeAllBanners = switch,true,tag=删顶部横幅,desc=删除 feedType=10002 的轮播/横幅
 removePinnedArticles = switch,true,tag=删置顶文章,desc=删除 feedType=10003 的置顶
 removeHongbao = switch,true,tag=删无门槛红包条幅,desc=删除 feedType=10023 且 templateName=hongbao 的红包条幅
-
+removeEventCalendar = switch,false,tag=删事件日历,desc=删除 feedType=10029 的事件日历聚合卡片
+removeLoginGuide = switch,false,tag=删登录引导,desc=删除 feedType=10023 的 loginGuidePro 欢迎回家卡片
+removePromoAll = switch,false,tag=删全部推广卡片,desc=删除 10023 下除红包/登录引导以外的其它推广模板（激进）
 
 [Rewrite]
 request if ${url} ~= /^https?:\/\/dat\.ruanmei\.com\/ithome\/money\/acd\.json$/i then reject(404)
 
 [Script]
-response if ${url} ~= /^https:\/\/napi\.ithome\.com\/api\/(news\/indexv2\/iphone\/\d+|topmenu\/getfeeds\?)/i then script("https://kelee.one/Resource/JavaScript/IThome/IThome_remove_ads.js", {${removeAllBanners}, ${removePinnedArticles},${removeHongbao}}) with tag="IT之家去广告", requires_body=true
-  
+response if ${url} ~= /^https:\/\/napi\.ithome\.com\/api\/(news\/indexv2|topmenu\/getfeeds|topmenu\/getmenufeeds|newsevent\/geteventfeed)/ then script("https://raw.githubusercontent.com/JackLhang/rewrite/main/Loon/IThome_remove_ads.js", {${removeAllBanners}, ${removePinnedArticles}, ${removeHongbao}, ${removeEventCalendar}, ${removeLoginGuide}, ${removePromoAll}}) with enable=true, requires_body=true, tag="IT之家去广告"
+
 [Mitm]
 hostname = napi.ithome.com, api.zuihuimai.com, dat.ruanmei.com
