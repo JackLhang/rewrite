@@ -1,142 +1,182 @@
-/**
- * IT之家 信息流去广告脚本（Loon http-response 脚本）
- *
- * 适配：ITHomeClient 9.56 / iOS，napi.ithome.com 信息流系列接口
- * 接口：/api/news/indexv2/iphone/{appver}
- *       /api/topmenu/getfeeds?topmenuid=xxx
- *       /api/topmenu/getmenufeeds/{menuid}/{page}/iphone/{appver}
- *       /api/newsevent/geteventfeed?forward=true
- *
- * 响应结构：{ success, data: { stamp, hasMore, list: [ { feedType, feedContent } ] } }
- *   feedType 10000 = 普通资讯
- *   feedType 10002 = 轮播 / 横幅
- *   feedType 10003 = 置顶
- *   feedType 10023 = 推广模板卡片（templateName: hongbao / loginGuidePro / ...）
- *   feedType 10029 = 事件日历聚合卡片
- *
- * 安全策略：任何解析失败都原样放行（$done({})），绝不把页面改坏。
- */
+// 2026-12-09
+// 原版逻辑保持不动，新增「移除无门槛红包条幅」
+// 红包条幅形态（ITHomeClient 9.56 抓包）：feedType=10023、feedContent.templateName="hongbao"，
+// data 内含 hongbaoType / hongbaoEventTitle / jdUrlIos / tbUrlIos 等联盟跳转字段
 
-(function () {
-  'use strict';
+(() => {
+    if (!$response?.body) return $done({});
 
-  var DEFAULTS = {
-    removeAllBanners: true,      // 10002 轮播 / 横幅
-    removePinnedArticles: true,  // 10003 置顶
-    removeHongbao: true,         // 10023 hongbao 红包条幅（截图里那条「天天开红包」）
-    removeEventCalendar: false,  // 10029 事件日历
-    removeLoginGuide: false,     // 10023 loginGuidePro 登录引导卡片
-    removePromoAll: false        // 10023 其余全部推广模板
-  };
+    let modified = false;
+    let body;
 
-  var cfg = {};
-  for (var k in DEFAULTS) {
-    if (!Object.prototype.hasOwnProperty.call(DEFAULTS, k)) continue;
-    cfg[k] = DEFAULTS[k];
-  }
-
-  // 读取插件 [Argument] 传入的对象参数（新版语法 script("x.js", {${a}, ${b}})）
-  try {
-    if ($argument && typeof $argument === 'object' && !Array.isArray($argument)) {
-      for (var key in cfg) {
-        if (!Object.prototype.hasOwnProperty.call(cfg, key)) continue;
-        var v = $argument[key];
-        if (typeof v === 'boolean') cfg[key] = v;
-        else if (typeof v === 'string') cfg[key] = /^(true|1|on|yes)$/i.test(v.trim());
-        else if (typeof v === 'number') cfg[key] = v !== 0;
-      }
+    try {
+        body = JSON.parse($response.body);
+    } catch (e) {
+        console.log(`JSON解析失败: ${e.message}`);
+        return $done({});
     }
-  } catch (e) {
-    /* 参数读取失败时用默认值 */
-  }
 
-  function finishUnchanged() {
-    $done({});
-  }
+    // 获取参数值
+    const removeAllBanners = $argument?.removeAllBanners !== undefined ? $argument.removeAllBanners : true;
+    const removePinnedArticles = $argument?.removePinnedArticles !== undefined ? $argument.removePinnedArticles : true;
+    const removeHongbao = $argument?.removeHongbao !== undefined ? $argument.removeHongbao : true;
+    // 以下三个为可选附加项，插件开关默认关闭，不开则完全不影响原有行为
+    const removeEventCalendar = $argument?.removeEventCalendar !== undefined ? $argument.removeEventCalendar : false;
+    const removeLoginGuide = $argument?.removeLoginGuide !== undefined ? $argument.removeLoginGuide : false;
+    const removePromoAll = $argument?.removePromoAll !== undefined ? $argument.removePromoAll : false;
 
-  var body = $response && $response.body;
-  if (typeof body !== 'string' || body.length === 0) {
-    finishUnchanged();
-    return;
-  }
+    // 移除全部横幅
+    const removeAllBannersFunc = () => {
+        if (!removeAllBanners) return;
 
-  // 少数情况下上游可能返回 Base64 包裹的正文，直接放行，避免改坏
-  var json;
-  try {
-    json = JSON.parse(body);
-  } catch (e) {
-    finishUnchanged();
-    return;
-  }
+        if (Array.isArray(body?.data?.list)) {
+            const originalLength = body.data.list.length;
+            body.data.list = body.data.list.filter(item =>
+                item.feedType !== 10002
+            );
+            modified ||= (originalLength !== body.data.list.length);
+        }
+    };
 
-  var data = json && json.data;
-  var list = data && data.list;
-  if (!Array.isArray(list) || list.length === 0) {
-    finishUnchanged();
-    return;
-  }
+    // 移除置顶文章
+    const removePinnedArticlesFunc = () => {
+        if (!removePinnedArticles) return;
 
-  function templateNameOf(item) {
-    var c = (item && item.feedContent) || {};
-    return String(c.templateName || '').trim().toLowerCase();
-  }
+        if (Array.isArray(body?.data?.list)) {
+            const originalLength = body.data.list.length;
+            body.data.list = body.data.list.filter(item =>
+                item.feedType !== 10003
+            );
+            modified ||= (originalLength !== body.data.list.length);
+        }
+    };
 
-  function shouldRemove(item) {
-    if (!item || typeof item !== 'object') return false;
-    var type = item.feedType;
-    var c = item.feedContent || {};
+    // 移除横幅广告
+    const removeBannerAdsFunc = () => {
+        if (!Array.isArray(body?.data?.list)) return;
 
-    switch (type) {
-      case 10002:
-        return cfg.removeAllBanners;
-      case 10003:
-        return cfg.removePinnedArticles;
-      case 10029:
-        return cfg.removeEventCalendar;
-      case 10023:
-        var tpl = templateNameOf(item);
-        if (tpl === 'hongbao') return cfg.removeHongbao;
-        if (tpl === 'loginguidepro' || tpl === 'loginguide') return cfg.removeLoginGuide;
-        // 事件日历也有走 10023 模板的机型，按原标题兜底
-        if (c.id === 5) return cfg.removeLoginGuide;
-        return cfg.removePromoAll;
-      default:
-        return false;
-    }
-  }
+        body.data.list.forEach(item => {
+            if (item.feedContent?.focusNewsData && Array.isArray(item.feedContent.focusNewsData)) {
+                const originalLength = item.feedContent.focusNewsData.length;
+                item.feedContent.focusNewsData = item.feedContent.focusNewsData.filter(ad =>
+                    !ad.isAd
+                );
+                modified ||= (originalLength !== item.feedContent.focusNewsData.length);
+            }
+        });
+    };
 
-  var kept = [];
-  var removed = 0;
-  for (var i = 0; i < list.length; i++) {
-    if (shouldRemove(list[i])) {
-      removed++;
-      continue;
-    }
-    kept.push(list[i]);
-  }
+    // 移除信息流广告（flag===2 或 feedType===10004，或 smallTags 中有 text==="广告"）
+    const removeFeedAdsFunc = () => {
+        if (!Array.isArray(body?.data?.list)) return;
 
-  if (removed === 0) {
-    finishUnchanged();
-    return;
-  }
+        const originalLength = body.data.list.length;
+        body.data.list = body.data.list.filter(item => {
 
-  // 极端情况下（整页都是推广）保留原样，避免出现空白列表
-  if (kept.length === 0) {
-    console.log('[ITHome去广告] 整页均为推广内容，跳过修改');
-    finishUnchanged();
-    return;
-  }
+            if (item.feedContent?.flag === 2 || item.feedType === 10004) {
+                return false;
+            }
 
-  data.list = kept;
+            if (item.feedContent?.smallTags && Array.isArray(item.feedContent.smallTags)) {
+                const hasAdTag = item.feedContent.smallTags.some(tag =>
+                    typeof tag.text === 'string' && tag.text === '广告'
+                );
+                if (hasAdTag) {
+                    return false;
+                }
+            }
 
-  var out;
-  try {
-    out = JSON.stringify(json);
-  } catch (e) {
-    finishUnchanged();
-    return;
-  }
+            return true;
+        });
 
-  console.log('[ITHome去广告] 移除 ' + removed + ' 项，保留 ' + kept.length + ' 项');
-  $done({ body: out });
+        modified ||= (originalLength !== body.data.list.length);
+    };
+
+    // 判断是否「无门槛红包」条幅
+    // 1) 主判据：feedType=10023 且 templateName=hongbao
+    // 2) 兜底：官方改模板名时，靠 data 里的红包模板字段识别，避免失效
+    const HONGBAO_TEMPLATES = ['hongbao', 'hongbaopro', 'redpacket', 'redpack'];
+    const isHongbaoBanner = (item) => {
+        if (!item || item.feedType !== 10023) return false;
+
+        const content = item.feedContent || {};
+        const template = String(content.templateName || '').trim().toLowerCase();
+        if (HONGBAO_TEMPLATES.includes(template)) return true;
+
+        let templateData = content.data;
+        if (templateData && typeof templateData === 'object') {
+            try {
+                templateData = JSON.stringify(templateData);
+            } catch (e) {
+                templateData = '';
+            }
+        }
+        if (typeof templateData !== 'string' || !templateData) return false;
+
+        return /hongbaoEventTitle|hongbaoType|jdUrlIos|jdUrlAndroid|tbUrlIos|tbUrlAndroid/i.test(templateData);
+    };
+
+    // 移除无门槛红包条幅
+    const removeHongbaoFunc = () => {
+        if (!removeHongbao) return;
+        if (!Array.isArray(body?.data?.list)) return;
+
+        const originalLength = body.data.list.length;
+        body.data.list = body.data.list.filter(item => !isHongbaoBanner(item));
+        modified ||= (originalLength !== body.data.list.length);
+    };
+
+    // 附加项：事件日历（feedType=10029）
+    const removeEventCalendarFunc = () => {
+        if (!removeEventCalendar) return;
+        if (!Array.isArray(body?.data?.list)) return;
+
+        const originalLength = body.data.list.length;
+        body.data.list = body.data.list.filter(item => item.feedType !== 10029);
+        modified ||= (originalLength !== body.data.list.length);
+    };
+
+    // 附加项：登录引导卡片（feedType=10023，templateName=loginGuidePro）
+    const removeLoginGuideFunc = () => {
+        if (!removeLoginGuide) return;
+        if (!Array.isArray(body?.data?.list)) return;
+
+        const originalLength = body.data.list.length;
+        body.data.list = body.data.list.filter(item => {
+            const template = String(item?.feedContent?.templateName || '').trim().toLowerCase();
+            return !(item.feedType === 10023 && (template === 'loginguidepro' || template === 'loginguide'));
+        });
+        modified ||= (originalLength !== body.data.list.length);
+    };
+
+    // 附加项：其它推广模板卡片（feedType=10023，排除已单列处理的红包/登录引导）
+    const removePromoAllFunc = () => {
+        if (!removePromoAll) return;
+        if (!Array.isArray(body?.data?.list)) return;
+
+        const originalLength = body.data.list.length;
+        body.data.list = body.data.list.filter(item => {
+            if (item.feedType !== 10023) return true;
+            const template = String(item?.feedContent?.templateName || '').trim().toLowerCase();
+            if (template === 'loginguidepro' || template === 'loginguide') return true;
+            if (isHongbaoBanner(item)) return true; // 红包条幅由 removeHongbao 独立控制
+            return false;
+        });
+        modified ||= (originalLength !== body.data.list.length);
+    };
+
+    // 执行所有过滤函数
+    removeAllBannersFunc();
+    removePinnedArticlesFunc();
+    removeBannerAdsFunc();
+    removeFeedAdsFunc();
+    removeHongbaoFunc();
+    removeEventCalendarFunc();
+    removeLoginGuideFunc();
+    removePromoAllFunc();
+
+    // 仅在修改时重新序列化
+    $done(modified ? {
+        body: JSON.stringify(body),
+    } : {});
 })();
