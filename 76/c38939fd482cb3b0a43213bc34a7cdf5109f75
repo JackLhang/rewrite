@@ -1,0 +1,15 @@
+script/itHome.js
+  h_ae199c2e021e7b 1-11,13-16,18-181
+  h_ae199c2e021e7b 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "76c38939fd482cb3b0a43213bc34a7cdf5109f75",
+  "prompts": {},
+  "humans": {
+    "h_ae199c2e021e7b": {
+      "author": "LQAD\\hlliu1 <hlliu1@leqee.com>"
+    }
+  }
+}
