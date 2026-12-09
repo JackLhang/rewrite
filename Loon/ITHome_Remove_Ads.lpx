@@ -19,7 +19,7 @@ removePromoAll = switch,false,tag=删全部推广卡片,desc=删除 10023 下除
 request if ${url} ~= /^https?:\/\/dat\.ruanmei\.com\/ithome\/money\/acd\.json$/i then reject(404)
 
 [Script]
-response if ${url} ~= /^https:\/\/napi\.ithome\.com\/api\/(news\/indexv2|topmenu\/getfeeds|topmenu\/getmenufeeds|newsevent\/geteventfeed)/ then script("https://raw.githubusercontent.com/JackLhang/rewrite/main/Loon/itHome.js", {${removeAllBanners}, ${removePinnedArticles}, ${removeHongbao}, ${removeEventCalendar}, ${removeLoginGuide}, ${removePromoAll}}) with enable=true, requires_body=true, tag="IT之家去广告"
+response if ${url} ~= /^https:\/\/napi\.ithome\.com\/api\/(news\/indexv2|topmenu\/getfeeds|topmenu\/getmenufeeds|newsevent\/geteventfeed)/ then script("https://raw.githubusercontent.com/JackLhang/rewrite/refs/heads/main/script/itHome.js", {${removeAllBanners}, ${removePinnedArticles}, ${removeHongbao}, ${removeEventCalendar}, ${removeLoginGuide}, ${removePromoAll}}) with enable=true, requires_body=true, tag="IT之家去广告"
 
 [Mitm]
 hostname = napi.ithome.com, api.zuihuimai.com, dat.ruanmei.com
