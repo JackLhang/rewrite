@@ -1,0 +1,14 @@
+Loon/ITHome_Remove_Ads.lpx
+  h_ae199c2e021e7b 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6356b9cb77535da7cbcbf763d8b980877aef6fee",
+  "prompts": {},
+  "humans": {
+    "h_ae199c2e021e7b": {
+      "author": "LQAD\\hlliu1 <hlliu1@leqee.com>"
+    }
+  }
+}
