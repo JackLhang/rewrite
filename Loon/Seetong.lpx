@@ -1,0 +1,19 @@
+#!name = Seetong 我的页精简去广告
+#!desc = 定位自抓包：移除「我的」页顶部横幅（AI保安 Banner）、增值服务里的 AI保安 与 优惠券入口，并清理个人中心浮窗、开屏与增值服务条幅广告位。
+#!author = 本仓库维护
+#!date = 2026-12-10
+#!loon_version = 3.5.1(983)
+#!tag = 去广告,Seetong
+#!system = iOS,iPadOS
+
+[Argument]
+removeBanner = switch,true,tag=删我的页横幅,desc=移除 advertspace 广告模块与 seetong_app_user_center 横幅（AI保安 Banner）
+removeAiService = switch,true,tag=删AI保安入口,desc=从增值服务里移除 itemCode=ai_service 的入口
+removeCoupon = switch,true,tag=删优惠券入口,desc=从增值服务里移除 itemCode=coupon 的入口
+removeOtherAds = switch,true,tag=删其它广告位,desc=清理增值服务广告条（其他服务）、个人中心浮窗、开屏广告位
+
+[Script]
+response if ${url} ~= /^https:\/\/app-(?:auth|api-cn)\.seetong\.com\/(?:seetong-client\/personal\/center\/module\/info|seetong-sms\/(?:advert-space|floating-advert-space|screen-advert-space))/ then script("https://raw.githubusercontent.com/JackLhang/rewrite/refs/heads/main/script/Seetong_Clean.js", {${removeBanner}, ${removeAiService}, ${removeCoupon}, ${removeOtherAds}}) with enable=true, requires_body=true, tag="Seetong 去广告"
+
+[Mitm]
+hostname = app-api-cn.seetong.com, app-auth.seetong.com
