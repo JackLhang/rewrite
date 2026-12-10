@@ -1,0 +1,15 @@
+script/Seetong_Clean.js
+  h_ae199c2e021e7b 1-2,4-7,19-24,26,31,33,35,38,40,42-43,60,71,75,83-85,88,90-93,95-98,105,107,110,127,129-130,133-135,138,140-146
+  h_ae199c2e021e7b 30,32,34,41,76-78,106,128,139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "68197f51a4e436da8ddd6bb4fe869ff489dd5645",
+  "prompts": {},
+  "humans": {
+    "h_ae199c2e021e7b": {
+      "author": "LQAD\\hlliu1 <hlliu1@leqee.com>"
+    }
+  }
+}
