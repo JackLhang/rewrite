@@ -1,21 +1,23 @@
 #!name = Seetong 去广告
-#!desc = 移除「我的」页 AI保安 横幅与 AI保安/优惠券入口、增值服务条幅、个人中心浮窗、开屏、设备列表页云存周卡、设备预览页云存推广文案。覆盖 app-api-cn 与 app-api-cn-bak 双域名。
+#!desc = 移除我的页 AI保安 横幅与入口、增值服务条幅、浮窗、开屏、设备页云存周卡，以及设备预览页「首月仅需0.99元」文案与「AI服务」卡片。
 #!author = 本仓库维护
-#!date = 2026-12-10 18:00:00
+#!date = 2026-12-10 18:29:00
 #!loon_version = 3.5.1(983)
 #!tag = 去广告,Seetong
 #!system = iOS,iPadOS
 
 [Argument]
-removeBanner = switch,true,tag=删我的页横幅,desc=移除 advertspace 广告模块与 seetong_app_user_center 横幅（AI保安 Banner）
+removeBanner = switch,true,tag=删我的页横幅,desc=移除 advertspace 广告模块与 seetong_app_user_center 横幅
 removeAiService = switch,true,tag=删AI保安入口,desc=从增值服务里移除 itemCode=ai_service
 removeCoupon = switch,true,tag=删优惠券入口,desc=从增值服务里移除 itemCode=coupon
-removeOtherAds = switch,true,tag=删其它广告位,desc=增值服务条幅（其他服务）、个人中心浮窗、开屏
-removeDeviceListAd = switch,true,tag=删设备页周卡,desc=移除设备列表页「0元领7天云存周卡」广告
-removeCloudPromo = switch,true,tag=删云存推广文案,desc=移除设备预览页「首月仅需0.99元」文案（remind/remindText）
+removeOtherAds = switch,true,tag=删其它广告位,desc=增值服务条幅、个人中心浮窗、开屏
+removeDeviceListAd = switch,true,tag=删设备页周卡,desc=移除设备列表页「0元领7天云存周卡」
+removeCloudPromo = switch,true,tag=删首月0.99文案,desc=清空云存 remindText/remind/redirectUrl
+removeAiCard = switch,true,tag=删AI服务卡片,desc=把 device/list 的 supportCsAi 置 0，并清掉 aiSummary
+hideCloudCard = switch,false,tag=云存卡片整块隐藏,desc=直接让云存 va_service 的 data 为 null，0.99 与 AI 卡片一起消失（云存状态也不再显示）
 
 [Script]
-response if ${url} ~= /^https:\/\/app-(?:auth|api-cn(?:-bak)?)\.seetong\.com\/(?:seetong-client\/personal\/center\/module\/info|seetong-sms\/(?:advert-space|floating-advert-space|screen-advert-space|device-list-advert-space)|seetong-mall\/device\/va_service)/ then script("https://raw.githubusercontent.com/JackLhang/rewrite/refs/heads/main/script/Seetong_Clean.js", {${removeBanner}, ${removeAiService}, ${removeCoupon}, ${removeOtherAds}, ${removeDeviceListAd}, ${removeCloudPromo}}) with enable=true, requires_body=true, tag="Seetong 去广告"
+response if ${url} ~= /^https:\/\/app-(?:auth|api-cn(?:-bak)?)\.seetong\.com\/(?:seetong-client\/personal\/center\/module\/info|seetong-member-device\/device\/list|seetong-sms\/(?:advert-space|floating-advert-space|screen-advert-space|device-list-advert-space)|seetong-mall\/device\/va_service)/ then script("https://raw.githubusercontent.com/JackLhang/rewrite/refs/heads/main/script/Seetong_Clean.js", {${removeBanner}, ${removeAiService}, ${removeCoupon}, ${removeOtherAds}, ${removeDeviceListAd}, ${removeCloudPromo}, ${removeAiCard}, ${hideCloudCard}}) with enable=true, requires_body=true, tag="Seetong 去广告"
 
 [Mitm]
 hostname = app-api-cn.seetong.com, app-api-cn-bak.seetong.com, app-auth.seetong.com

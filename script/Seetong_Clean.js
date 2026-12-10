@@ -1,4 +1,10 @@
-// Seetong 去广告 v3 | 2026-12-10 | 若在 Loon 日志看到 "[Seetong-Clean] v3"，说明跑的是这一版
+// Seetong 去广告 v4 | 2026-12-10
+// 日志关键字：[Seetong-Clean] v4 —— 在 Loon 日志里看到它，说明跑的是这一版
+// 目标：
+//   1) 设备预览页「首月仅需0.99元」 ← va_service?type=tencent_cloud_storage 的 remindText/remind/redirectUrl
+//   2) 设备预览页「AI服务 智能识别/总结/搜索」 ← device/list 的 supportCsAi=1（本次抓包仅「院内」为 1）
+//      同时清理 va_service 的 aiSummary
+//   3) 我的页横幅、AI保安、优惠券、增值服务条幅、浮窗、开屏、设备页云存周卡（沿用 v3）
 function seetongClean() {
     var body = $response && $response.body;
     if (!body) {
@@ -22,6 +28,8 @@ function seetongClean() {
     var removeOtherAds = on('removeOtherAds', true);
     var removeDeviceListAd = on('removeDeviceListAd', true);
     var removeCloudPromo = on('removeCloudPromo', true);
+    var removeAiCard = on('removeAiCard', true);
+    var hideCloudCard = on('hideCloudCard', false);
 
     var json = null;
     try {
@@ -35,7 +43,7 @@ function seetongClean() {
         return;
     }
 
-    // A. 我的页模块表：删广告位模块 + AI保安/优惠券入口
+    // ---------- A. 我的页模块表 ----------
     if (/\/seetong-client\/personal\/center\/module\/info$/.test(rawUrl)) {
         if (!Array.isArray(json.data)) {
             $done({});
@@ -80,17 +88,51 @@ function seetongClean() {
             }
         }
 
-        console.log('[Seetong-Clean] v3 module/info removed=' + changed);
+        console.log('[Seetong-Clean] v4 module/info changed=' + changed);
         $done(changed ? { body: JSON.stringify(json) } : {});
         return;
     }
 
-    // B. 设备预览页云存推广文案
-    if (/\/seetong-mall\/device\/va_service$/.test(rawUrl)) {
-        if (!removeCloudPromo) {
+    // ---------- B. 设备列表：关掉 AI 服务标记（决定预览页 AI服务 卡片） ----------
+    if (/\/seetong-member-device\/device\/list$/.test(rawUrl)) {
+        if (!removeAiCard) {
             $done({});
             return;
         }
+        var records = json.data && json.data.records;
+        if (!Array.isArray(records)) {
+            $done({});
+            return;
+        }
+
+        var aiTouched = 0;
+        records.forEach(function (rec) {
+            if (!rec) return;
+            if (rec.supportCsAi) { rec.supportCsAi = 0; aiTouched++; }
+            // 部分版本用字符串或数组标记 AI 增值服务
+            if (typeof rec.vaServices === 'string' && rec.vaServices.indexOf('2') !== -1 && rec.supportCsAi === 0) {
+                // 保留其它增值服务标记，仅去掉 AI 项的 2
+                var parts = rec.vaServices.split(',').filter(function (s) { return s.trim() !== '2' && s.trim() !== ''; });
+                rec.vaServices = parts.join(',');
+            }
+        });
+
+        console.log('[Seetong-Clean] v4 device/list aiFlagsCleared=' + aiTouched);
+        $done(aiTouched > 0 ? { body: JSON.stringify(json) } : {});
+        return;
+    }
+
+    // ---------- C. 云存服务状态：0.99 文案 + AI 摘要 ----------
+    if (/\/seetong-mall\/device\/va_service$/.test(rawUrl)) {
+        var isCloud = /type=tencent_cloud_storage/.test(String(($request && $request.url) || ''));
+
+        if (isCloud && hideCloudCard) {
+            json.data = null;
+            console.log('[Seetong-Clean] v4 cloud card hidden (data=null)');
+            $done({ body: JSON.stringify(json) });
+            return;
+        }
+
         var va = json.data && json.data.vaService;
         if (!va || typeof va !== 'object') {
             $done({});
@@ -98,16 +140,19 @@ function seetongClean() {
         }
 
         var touched = false;
-        if (va.remind !== 0) { va.remind = 0; touched = true; }
-        if (va.remindText) { va.remindText = ''; touched = true; }
-        if (va.redirectUrl) { va.redirectUrl = ''; touched = true; }
+        if (removeCloudPromo) {
+            if (va.remind !== 0) { va.remind = 0; touched = true; }
+            if (va.remindText) { va.remindText = ''; touched = true; }
+            if (va.redirectUrl) { va.redirectUrl = ''; touched = true; }
+        }
+        if (removeAiCard && va.aiSummary) { va.aiSummary = 0; touched = true; }
 
-        console.log('[Seetong-Clean] v3 va_service touched=' + touched);
+        console.log('[Seetong-Clean] v4 va_service touched=' + touched + ' cloud=' + isCloud);
         $done(touched ? { body: JSON.stringify(json) } : {});
         return;
     }
 
-    // C. 广告位接口：保留外壳，data 清空
+    // ---------- D. 广告位接口 ----------
     var isAdSpace =
         /\/seetong-sms\/advert-space\//.test(rawUrl) ||
         /\/seetong-sms\/(floating|screen|device-list)-advert-space$/.test(rawUrl);
@@ -130,7 +175,7 @@ function seetongClean() {
         }
 
         json.data = Array.isArray(json.data) ? [] : null;
-        console.log('[Seetong-Clean] v3 adspace cleared ' + rawUrl);
+        console.log('[Seetong-Clean] v4 adspace cleared ' + rawUrl);
         $done({ body: JSON.stringify(json) });
         return;
     }
@@ -141,6 +186,6 @@ function seetongClean() {
 try {
     seetongClean();
 } catch (err) {
-    console.log('[Seetong-Clean] v3 error: ' + err);
+    console.log('[Seetong-Clean] v4 error: ' + err);
     $done({});
 }
