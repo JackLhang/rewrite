@@ -1,0 +1,17 @@
+Loon/Seetong.lpx
+  h_ae199c2e021e7b 2,4,10,13-17,20
+script/Seetong_Clean.js
+  h_ae199c2e021e7b 1-7,31-32,46,91,96-103,107-125,127-132,135,143,146-148,150,155,178,189
+  h_ae199c2e021e7b 126,133-134,144-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ab8d152b9133026909e215a990dfea731f011b52",
+  "prompts": {},
+  "humans": {
+    "h_ae199c2e021e7b": {
+      "author": "LQAD\\hlliu1 <hlliu1@leqee.com>"
+    }
+  }
+}
