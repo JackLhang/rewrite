@@ -1,7 +1,7 @@
 #!name = Seetong 去广告
 #!desc = 移除我的页 AI保安 横幅与入口、增值服务条幅、浮窗、开屏、设备页云存周卡，以及设备预览页「首月仅需0.99元」文案与「AI服务」卡片。
 #!author = 本仓库维护
-#!date = 2026-12-10 18:29:00
+#!date = 2026-12-11 17:48:57
 #!loon_version = 3.5.1(983)
 #!tag = 去广告,Seetong
 #!system = iOS,iPadOS
@@ -17,7 +17,7 @@ removeAiCard = switch,true,tag=删AI服务卡片,desc=把 device/list 的 suppor
 hideCloudCard = switch,false,tag=云存卡片整块隐藏,desc=直接让云存 va_service 的 data 为 null，0.99 与 AI 卡片一起消失（云存状态也不再显示）
 
 [Script]
-response if ${url} ~= /^https:\/\/app-(?:auth|api-cn(?:-bak)?)\.seetong\.com\/(?:seetong-client\/personal\/center\/module\/info|seetong-member-device\/device\/list|seetong-sms\/(?:advert-space|floating-advert-space|screen-advert-space|device-list-advert-space)|seetong-mall\/device\/va_service)/ then script("https://raw.githubusercontent.com/JackLhang/rewrite/refs/heads/main/script/Seetong_Clean.js", {${removeBanner}, ${removeAiService}, ${removeCoupon}, ${removeOtherAds}, ${removeDeviceListAd}, ${removeCloudPromo}, ${removeAiCard}, ${hideCloudCard}}) with enable=true, requires_body=true, tag="Seetong 去广告"
+response if ${url} ~= /^https:\/\/app-(?:auth|api-cn(?:-bak)?)\.seetong\.com\/(?:seetong-client\/personal\/center\/module\/info|seetong-member-device\/device\/list|seetong-sms\/(?:advert-space|floating-advert-space|screen-advert-space|device-list-advert-space)|seetong-mall\/device\/va_service)/ then script("/https://raw.githubusercontent.com/JackLhang/rewrite/main/script/Seetong_Clean.js", {${removeBanner}, ${removeAiService}, ${removeCoupon}, ${removeOtherAds}, ${removeDeviceListAd}, ${removeCloudPromo}, ${removeAiCard}, ${hideCloudCard}}) with enable=true, requires_body=true, tag="Seetong 去广告"
 
 [Mitm]
 hostname = app-api-cn.seetong.com, app-api-cn-bak.seetong.com, app-auth.seetong.com
