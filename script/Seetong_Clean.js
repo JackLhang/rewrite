@@ -1,190 +1,128 @@
-// Seetong 去广告 v5 | 2026-12-10
-// 日志关键字：[Seetong-Clean] v5 —— Loon 日志出现它说明脚本已下载并执行
-// 处理：
-//   1) 预览页「首月仅需0.99元」← va_service?type=tencent_cloud_storage 的 remindText / remind / redirectUrl
-//   2) 预览页「AI服务 智能识别/总结/搜索」← device/list 的 supportCsAi（本次抓包仅「院内」为 1）
-//   3) 我的页横幅 / AI保安 / 优惠券、增值服务条幅、浮窗、开屏、设备页云存周卡
-function seetongClean() {
-    var body = $response && $response.body;
-    if (!body) {
-        $done({});
-        return;
-    }
+/**
+ * Seetong（视通）App 去广告脚本 —— Loon
+ *
+ * 插件里广告位与云存推广位均已改用 [URL Rewrite] 复写拦截（reject-dict / reject-array），
+ * 本脚本只负责需要过滤 JSON 数组的「我的」页模块精简：
+ *   1. 去掉「优惠券」「AI保安」入口以及「广告位」模块
+ *   2. （兜底）视频详情页云存推广文案、广告位伪响应：插件不再挂载，保留以防手动改用脚本挂载
+ *
+ * 兼容挂载方式：
+ *   http-request  <广告位>        （伪响应，省流量，可选）
+ *   http-response <我的页/云存>   （requires-body=true）
+ *
+ * 两个阶段共用一个脚本：有 $response 时按响应体处理，否则按请求拦截处理。
+ */
 
-    var fullUrl = String(($request && $request.url) || '');
-    var rawUrl = fullUrl.split('?')[0];
+const EMPTY_OBJECT = '{"code":200,"success":true,"msg":"操作成功","data":null}';
+const EMPTY_ARRAY = '{"code":200,"success":true,"msg":"操作成功","data":[]}';
 
-    var arg = ($argument && typeof $argument === 'object') ? $argument : {};
-    function on(key, def) {
-        var v = arg[key];
-        if (v === undefined || v === null) return def;
-        if (typeof v === 'boolean') return v;
-        return /^(true|1|on|yes)$/i.test(String(v).trim());
-    }
+const JSON_HEADERS = {
+  'Content-Type': 'application/json;charset=UTF-8',
+  'Connection': 'close'
+};
 
-    var removeBanner = on('removeBanner', true);
-    var removeAiService = on('removeAiService', true);
-    var removeCoupon = on('removeCoupon', true);
-    var removeOtherAds = on('removeOtherAds', true);
-    var removeDeviceListAd = on('removeDeviceListAd', true);
-    var removeCloudPromo = on('removeCloudPromo', true);
-    var removeAiCard = on('removeAiCard', true);
-    var hideCloudCard = on('hideCloudCard', false);
+// 广告位：seetong-sms/screen-advert-space、device-list-advert-space、floating-advert-space
+//        以及 seetong-sms/advert-space/{code} 与 seetong-sms/advert-space/list/{code}
+const RE_AD_SPACE = /\/seetong-sms\/(screen-advert-space|device-list-advert-space|floating-advert-space|advert-space)(\/|$|\?)/i;
+const RE_AD_SPACE_LIST = /\/seetong-sms\/advert-space\/list\//i;
 
-    var json = null;
-    try {
-        json = JSON.parse(body);
-    } catch (e) {
-        $done({});
-        return;
-    }
-    if (!json || typeof json !== 'object') {
-        $done({});
-        return;
-    }
+// 「我的」页模块
+const RE_MY_MODULES = /\/seetong-client\/personal\/center\/module\/info/i;
+// 云存增值服务详情
+const RE_VA_SERVICE = /\/seetong-mall\/device\/va_service/i;
 
-    console.log('[Seetong-Clean] v5 hit');
+// 要精简的模块 / 入口
+const DROP_MODULE_CODES = ['advertspace'];
+const DROP_MODULE_NAMES = ['广告位'];
+const DROP_ITEM_CODES = ['coupon', 'ai_service'];
+const DROP_ITEM_NAMES = /优惠券|AI\s*保安/i;
 
-    // ---------- A. 我的页模块表 ----------
-    if (/\/seetong-client\/personal\/center\/module\/info$/.test(rawUrl)) {
-        if (!Array.isArray(json.data)) {
-            $done({});
-            return;
-        }
+const url = ($request && $request.url) || '';
+const atResponseStage = typeof $response !== 'undefined' && $response;
 
-        var changed = false;
+/* ------------------------------ 响应阶段 ------------------------------ */
+function handleResponse() {
+  const body = ($response && $response.body) || '';
+  let obj;
 
-        if (removeBanner) {
-            var beforeModules = json.data.length;
-            json.data = json.data.filter(function (mod) {
-                var code = String((mod && mod.moduleCode) || '').toLowerCase();
-                return !(code === 'advertspace' || (mod && mod.moduleType === 'advertspace'));
+  try {
+    obj = JSON.parse(body);
+  } catch (e) {
+    console.log('SeetongAD: 非 JSON 响应，原样放行 ' + url);
+    return $done({});
+  }
+
+  // 1) 「我的」页：精简增值服务入口，去掉广告位模块
+  if (RE_MY_MODULES.test(url)) {
+    const modules = Array.isArray(obj.data) ? obj.data : [];
+    obj.data = modules
+      .filter(function (m) {
+        if (!m) return false;
+        if (DROP_MODULE_CODES.indexOf(m.moduleCode) !== -1) return false;
+        if (DROP_MODULE_NAMES.indexOf(m.moduleName) !== -1) return false;
+        // 注意：增值服务模块的 bannerUrl 也指向 advert-space/list，不能按 URL 过滤
+        return true;
+      })
+      .map(function (m) {
+        if (Array.isArray(m.items)) {
+          m.items = m.items
+            .filter(function (it) {
+              if (!it) return false;
+              if (DROP_ITEM_CODES.indexOf(it.itemCode) !== -1) return false;
+              if (it.itemName && DROP_ITEM_NAMES.test(it.itemName)) return false;
+              return true;
+            })
+            .map(function (it, i) {
+              it.seq = i + 1;
+              return it;
             });
-            if (json.data.length !== beforeModules) changed = true;
         }
+        return m;
+      });
+    console.log('SeetongAD: 我的页已精简，剩余模块 ' + obj.data.map(function (m) { return m.moduleCode; }).join(','));
+    return $done({ body: JSON.stringify(obj) });
+  }
 
-        var dropItems = [];
-        if (removeAiService) dropItems.push('ai_service');
-        if (removeCoupon) dropItems.push('coupon');
-
-        if (dropItems.length > 0) {
-            var emptied = [];
-            json.data.forEach(function (mod) {
-                if (!mod || !Array.isArray(mod.items)) return;
-                var beforeItems = mod.items.length;
-                mod.items = mod.items.filter(function (item) {
-                    var code = String((item && item.itemCode) || '').toLowerCase();
-                    return dropItems.indexOf(code) === -1;
-                });
-                if (mod.items.length !== beforeItems) changed = true;
-                if (beforeItems > 0 && mod.items.length === 0 &&
-                    String((mod && mod.moduleCode) || '').toLowerCase() === 'va_service') {
-                    emptied.push(mod);
-                }
-            });
-            if (emptied.length > 0) {
-                json.data = json.data.filter(function (mod) {
-                    return emptied.indexOf(mod) === -1;
-                });
-                changed = true;
-            }
-        }
-
-        console.log('[Seetong-Clean] v5 module/info changed=' + changed);
-        $done(changed ? { body: JSON.stringify(json) } : {});
-        return;
+  // 2) 视频详情页云存推广文案（首月 0.99 / 低价购云存）
+  if (RE_VA_SERVICE.test(url) && /type=tencent_cloud_storage/i.test(url)) {
+    const va = obj && obj.data && obj.data.vaService;
+    if (va) {
+      va.remindText = '';
+      va.remind = 0;
+      va.redirectUrl = '';
+      console.log('SeetongAD: 已清空云存推广文案');
     }
+    return $done({ body: JSON.stringify(obj) });
+  }
 
-    // ---------- B. 设备列表：关掉 AI 服务标记 ----------
-    if (/\/seetong-member-device\/device\/list$/.test(rawUrl)) {
-        if (!removeAiCard) {
-            $done({});
-            return;
-        }
-        var records = json.data && json.data.records;
-        if (!Array.isArray(records)) {
-            $done({});
-            return;
-        }
+  // 3) 兜底：其它广告位若被挂到响应阶段，同样清空
+  if (RE_AD_SPACE.test(url)) {
+    return $done({
+      body: RE_AD_SPACE_LIST.test(url) ? EMPTY_ARRAY : EMPTY_OBJECT
+    });
+  }
 
-        var aiCleared = [];
-        records.forEach(function (rec) {
-            if (!rec) return;
-            if (rec.supportCsAi) {
-                rec.supportCsAi = 0;
-                aiCleared.push(rec.devName || rec.devSn || '?');
-            }
-        });
-
-        console.log('[Seetong-Clean] v5 device/list aiCleared=' + (aiCleared.join(',') || 'none'));
-        $done(aiCleared.length > 0 ? { body: JSON.stringify(json) } : {});
-        return;
-    }
-
-    // ---------- C. 云存服务状态：0.99 文案 ----------
-    if (/\/seetong-mall\/device\/va_service$/.test(rawUrl)) {
-        var isCloud = /type=tencent_cloud_storage/.test(fullUrl);
-
-        if (isCloud && hideCloudCard) {
-            json.data = null;
-            console.log('[Seetong-Clean] v5 cloud card hidden');
-            $done({ body: JSON.stringify(json) });
-            return;
-        }
-
-        var va = json.data && json.data.vaService;
-        if (!va || typeof va !== 'object') {
-            $done({});
-            return;
-        }
-
-        var touched = false;
-        if (removeCloudPromo) {
-            if (va.remind !== 0) { va.remind = 0; touched = true; }
-            if (va.remindText) { va.remindText = ''; touched = true; }
-            if (va.redirectUrl) { va.redirectUrl = ''; touched = true; }
-        }
-        if (removeAiCard && va.aiSummary) { va.aiSummary = 0; touched = true; }
-
-        console.log('[Seetong-Clean] v5 va_service touched=' + touched + ' cloud=' + isCloud);
-        $done(touched ? { body: JSON.stringify(json) } : {});
-        return;
-    }
-
-    // ---------- D. 广告位接口 ----------
-    var isAdSpace =
-        /\/seetong-sms\/advert-space\//.test(rawUrl) ||
-        /\/seetong-sms\/(floating|screen|device-list)-advert-space$/.test(rawUrl);
-
-    if (isAdSpace) {
-        var enable;
-        if (/advert-space\/seetong_app_user_center$/.test(rawUrl)) {
-            enable = removeBanner;
-        } else if (/advert-space\/list\/seetong_app_va_service$/.test(rawUrl)) {
-            enable = removeOtherAds;
-        } else if (/device-list-advert-space$/.test(rawUrl)) {
-            enable = removeDeviceListAd;
-        } else {
-            enable = removeOtherAds;
-        }
-
-        if (!enable || !('data' in json)) {
-            $done({});
-            return;
-        }
-
-        json.data = Array.isArray(json.data) ? [] : null;
-        console.log('[Seetong-Clean] v5 adspace cleared');
-        $done({ body: JSON.stringify(json) });
-        return;
-    }
-
-    $done({});
+  return $done({});
 }
 
-try {
-    seetongClean();
-} catch (err) {
-    console.log('[Seetong-Clean] v5 error: ' + err);
-    $done({});
+/* ------------------------------ 请求阶段 ------------------------------ */
+function handleRequest() {
+  if (!RE_AD_SPACE.test(url)) {
+    return $done({});
+  }
+  const body = RE_AD_SPACE_LIST.test(url) ? EMPTY_ARRAY : EMPTY_OBJECT;
+  console.log('SeetongAD: 拦截广告位 ' + url);
+  return $done({
+    response: {
+      status: 200,
+      headers: JSON_HEADERS,
+      body: body
+    }
+  });
+}
+
+if (atResponseStage) {
+  handleResponse();
+} else {
+  handleRequest();
 }
