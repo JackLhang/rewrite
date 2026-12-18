@@ -1,0 +1,25 @@
+#!name = 腾讯视频精简去广告（9.05 适配）
+#!desc = 去开屏与信息流/播放广告；底栏只保留 首页/会员专区/个人中心（移除短剧、周边）；个人中心移除左上角游戏图标和「领VIP会员+流量」一行。适配腾讯视频 9.05.06。
+#!author = 脚本：Hey-sayiwanna；Loon 定制：Eureka
+#!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(983)
+#!date = 2026-12-18
+#!tag = 去广告,腾讯视频
+
+[Rule]
+DOMAIN,iacc.stgw.qq.com,REJECT
+DOMAIN,tacc.video.qq.com,REJECT
+DOMAIN,v6-accvideo.wns.qq.com,REJECT
+DOMAIN,accvideo.wns.qq.com,REJECT
+DOMAIN,disp-qryapi.3g.qq.com,REJECT
+AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,qq.com)),REJECT
+AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,gtimg.com)),REJECT
+
+[Script]
+request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/i then script("QQLive-custom.js") with tag="腾讯视频·请求净化", timeout=10, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$/i then script("QQLive-custom.js") with tag="腾讯视频·响应净化", timeout=10, requires_body=true, binary_body_mode=true
+response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$/i then script("QQLive-custom.js") with tag="腾讯视频·Tab配置", timeout=10, requires_body=true
+
+[Mitm]
+hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com
