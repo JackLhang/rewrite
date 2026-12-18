@@ -1,0 +1,16 @@
+Loon/QQLive-精简去广告.lpx
+  h_ae199c2e021e7b 1-25
+script/QQLive-custom.js
+  h_ae199c2e021e7b 1-1178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ced7a44b3ee5fec67f7ca071b417a69ee1d0d9e8",
+  "prompts": {},
+  "humans": {
+    "h_ae199c2e021e7b": {
+      "author": "LQAD\\hlliu1 <hlliu1@leqee.com>"
+    }
+  }
+}
