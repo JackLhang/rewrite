@@ -1,0 +1,14 @@
+Mcp/wrangler.jsonc
+  h_ae199c2e021e7b 1-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5a257955a1f0a9598941fb149d72ca607b3e2e65",
+  "prompts": {},
+  "humans": {
+    "h_ae199c2e021e7b": {
+      "author": "LQAD\\hlliu1 <hlliu1@leqee.com>"
+    }
+  }
+}
